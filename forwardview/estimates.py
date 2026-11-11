@@ -59,8 +59,12 @@ def main(argv=None) -> int:
 
     counts = {"ok": 0, "nasdaq": 0, "not_in_plan": 0, "error": 0}
     calls = 0
+    key_rejected = False
     for i, t in enumerate(todo, 1):
         try:
+            # Without a working key, keep existing FMP data; Nasdaq would replace it and pin the ticker to Nasdaq.
+            if not key and status.get(t) == "ok":
+                continue
             # Skip FMP for tickers it already refused (or served in another currency); those go straight to Nasdaq.
             use_fmp = key and status.get(t) not in ("nasdaq", "not_in_plan")
             if use_fmp and calls >= args.max_calls:
@@ -74,6 +78,10 @@ def main(argv=None) -> int:
                     raise NotInPlan(t)
                 store.save_estimates(t, "ok", rows)
                 counts["ok"] += 1
+            except InvalidKey as exc:
+                print(f"\n[estimates] {exc}; continuing with Nasdaq only")
+                key, key_rejected = None, True
+                continue  # this ticker may have FMP data; retried on the next run
             except NotInPlan:
                 try:
                     rows = nasdaq.fetch_annual_estimates(t)
@@ -84,9 +92,6 @@ def main(argv=None) -> int:
                     store.save_estimates(t, "nasdaq", rows)
                     counts["nasdaq"] += 1
                 time.sleep(0.3)
-        except InvalidKey as exc:
-            print(f"\n[estimates] {exc}")
-            return 1
         except Exception as exc:  # network errors: retried on the next run (no row saved)
             print(f"[estimates] {t}: {exc}")
             counts["error"] += 1
@@ -96,7 +101,7 @@ def main(argv=None) -> int:
         f"\n[estimates] FMP {counts['ok']}, Nasdaq {counts['nasdaq']}, "
         f"no data {counts['not_in_plan']}, errors {counts['error']}"
     )
-    return 0
+    return 1 if key_rejected else 0
 
 
 if __name__ == "__main__":

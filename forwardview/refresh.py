@@ -31,14 +31,20 @@ def main(argv=None) -> int:
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args(argv)
 
+    failed = []
     for u in args.universes:
         def progress(i, n, ticker):
             print(f"\r[{u}] {i}/{n} {ticker:<8}", end="", flush=True)
 
         # Skip the progress line when output goes to a log file (scheduled runs).
-        date, n, errors = refresh(u, progress if sys.stdout.isatty() else None, args.workers)
+        try:
+            date, n, errors = refresh(u, progress if sys.stdout.isatty() else None, args.workers)
+        except Exception as exc:  # e.g. constituent list unreachable; keep going with the other universes
+            print(f"\n[{u}] failed: {exc}")
+            failed.append(u)
+            continue
         print(f"\n[{u}] saved {n} tickers for {date} ({errors} errors)")
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

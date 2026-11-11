@@ -9,9 +9,12 @@ with sector/industry aggregates and a history that builds up with every refresh.
 ## Setup
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+uv venv --managed-python --python 3.14 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
 ```
+
+The uv-managed Python lives outside Homebrew, so `brew upgrade` cannot break the venv
+(a Homebrew Python upgrade removed the old interpreter and stopped scheduled refreshes).
 
 ## Refresh data
 
