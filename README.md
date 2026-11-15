@@ -6,6 +6,23 @@ with sector/industry aggregates and a history that builds up with every refresh.
 
 ![Companies tab, SOX](docs/screenshot.png)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    Launchd["launchd<br/>Tue-Sat 07:00<br/>scripts/refresh.sh"] --> Refresh["forwardview.refresh"]
+    Launchd --> Estimates["forwardview.estimates"]
+    App["Streamlit UI (Python)<br/>app.py"] -- "sidebar refresh" --> Refresh
+    Refresh --> Universes["Constituents<br/>Nasdaq site and API, Wikipedia"]
+    Refresh --> Yahoo["Yahoo Finance<br/>yfinance: P/E, consensus"]
+    Estimates --> FMP["FMP<br/>FY+1 to FY+4"]
+    Estimates --> Nasdaq["Nasdaq.com<br/>EPS fallback"]
+    Refresh --> Store[("SQLite<br/>data/forwardview.db")]
+    Estimates --> Store
+    Store --> Metrics["Aggregates<br/>medians, cap-weighted"]
+    Metrics --> App
+```
+
 ## Setup
 
 ```bash
