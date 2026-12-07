@@ -24,6 +24,13 @@ SOX_FALLBACK = [
     "ON", "QCOM", "SWKS", "TER", "TSM", "TXN", "QRVO", "MTSI", "LSCC", "STM",
 ]
 
+# Not (yet) S&P 500 members, added to the "spx" universe by hand. Remove once S&P adds them.
+# (ticker, name, GICS sector, GICS sub-industry)
+SPX_EXTRAS = [
+    ("SPCX", "SpaceX", "Industrials", "Aerospace & Defense"),
+    ("ANT", "Anthropic", "Information Technology", "Application Software"),
+]
+
 UNIVERSES = {
     "sox": "PHLX Semiconductor (SOX)",
     "ndx": "Nasdaq-100",
@@ -102,12 +109,19 @@ def load_spx() -> pd.DataFrame:
         timeout=20,
     ).text
     table = pd.read_html(StringIO(html))[0]
-    return _frame(
+    tickers, names, sectors, industries = (
         table["Symbol"].tolist(),
         table["Security"].tolist(),
         table["GICS Sector"].tolist(),
         table["GICS Sub-Industry"].tolist(),
     )
+    for t, n, s, i in SPX_EXTRAS:
+        tickers.append(t)
+        names.append(n)
+        sectors.append(s)
+        industries.append(i)
+    # _frame drops duplicates, so an extra that S&P later adds is not listed twice.
+    return _frame(tickers, names, sectors, industries)
 
 
 def load_hw() -> pd.DataFrame:
