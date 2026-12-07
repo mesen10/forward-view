@@ -52,7 +52,9 @@ def history(universe: str) -> pd.DataFrame:
 st.sidebar.title("Forward View")
 universe = st.sidebar.radio("Universe", list(UNIVERSES), format_func=UNIVERSES.get)
 dates = store.snapshot_dates(universe)
-date = st.sidebar.selectbox("Snapshot", dates) if dates else None
+date = dates[0] if dates else None
+if date:
+    st.sidebar.caption(f"Last updated {date}")
 
 if st.sidebar.button(f"Refresh {UNIVERSES[universe]}", type="primary", width="stretch"):
     bar = st.sidebar.progress(0.0, text="Loading constituents…")
@@ -75,10 +77,10 @@ ok = df[df.get("error").isna()] if "error" in df else df
 failed = df[df["error"].notna()]["ticker"].tolist() if "error" in df else []
 
 st.title(UNIVERSES[universe])
-st.caption(f"Snapshot {date} · {len(ok)} companies" + (f" · failed: {', '.join(failed)}" if failed else ""))
+st.caption(f"{len(ok)} companies" + (f" · failed: {', '.join(failed)}" if failed else ""))
 
-tab_overview, tab_companies, tab_longterm, tab_estimates, tab_groups, tab_history = st.tabs(
-    ["Overview", "Companies", "FY+1 – FY+4", "Company estimates", "Sectors / industries", "History"]
+tab_overview, tab_companies, tab_longterm, tab_estimates, tab_groups = st.tabs(
+    ["Overview", "Companies", "FY+1 – FY+4", "Company estimates", "Sectors / industries"]
 )
 
 # ---------------- Overview ----------------
@@ -327,24 +329,3 @@ with tab_groups:
         },
     )
     st.caption("agg = market-cap-weighted (index-style): total market cap / total earnings, total revenue / total base revenue.")
-
-# ---------------- History ----------------
-with tab_history:
-    h = history(universe)
-    if h.empty or h["snapshot_date"].nunique() < 2:
-        st.info("History builds up as you refresh over time. Refresh daily or weekly to see trends here.")
-    else:
-        if "error" in h:
-            h = h[h["error"].isna()]
-        rows = [{"date": d, **metrics.summarize(g)} for d, g in h.groupby("snapshot_date")]
-        hs = pd.DataFrame(rows)
-        c1, c2 = st.columns(2)
-        fig = px.line(hs, x="date", y=["forward_pe_agg", "forward_pe_median"], markers=True,
-                      labels={"value": "P/E", "date": "", "variable": ""})
-        fig.update_layout(title="Valuation", height=380)
-        c1.plotly_chart(fig, width="stretch")
-        fig = px.line(hs, x="date", y=["rev_cy_growth_agg", "rev_ny_growth_agg"], markers=True,
-                      labels={"value": "Revenue growth", "date": "", "variable": ""})
-        fig.update_yaxes(tickformat=".0%")
-        fig.update_layout(title="Consensus revenue growth", height=380)
-        c2.plotly_chart(fig, width="stretch")
